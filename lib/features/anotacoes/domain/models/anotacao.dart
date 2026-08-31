@@ -24,6 +24,29 @@ class Anotacao {
     'atualizadoEm': atualizadoEm.toIso8601String(),
   };
 
+  Map<String, Object?> toJsonForInsert({required String userId}) => {
+    'user_id': userId,
+    'categoria': categoria,
+    'time': time,
+    'observacao': observacao,
+  };
+
+  Map<String, Object?> toJsonForUpdate() => {
+    'categoria': categoria,
+    'time': time,
+    'observacao': observacao,
+    'atualizado_em': atualizadoEm.toUtc().toIso8601String(),
+  };
+
+  factory Anotacao.fromJson(Map<String, dynamic> json) => Anotacao(
+    id: json['id'] as String,
+    categoria: json['categoria'] as String,
+    time: json['time'] as String,
+    observacao: json['observacao'] as String,
+    criadoEm: DateTime.parse(json['criado_em'] as String).toLocal(),
+    atualizadoEm: DateTime.parse(json['atualizado_em'] as String).toLocal(),
+  );
+
   factory Anotacao.fromMap(Map<String, Object?> map) => Anotacao(
     id: map['id']! as String,
     categoria: map['categoria']! as String,

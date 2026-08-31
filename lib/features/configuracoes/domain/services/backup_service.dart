@@ -4,7 +4,6 @@ import 'package:apostas/features/anotacoes/data/repositories/anotacoes_repositor
 import 'package:apostas/features/anotacoes/domain/models/anotacao.dart';
 import 'package:apostas/features/apostas/data/repositories/apostas_repository.dart';
 import 'package:apostas/features/apostas/domain/models/aposta.dart';
-import 'package:apostas/features/apostas/domain/catalogs/estrategias_catalogo.dart';
 import 'package:apostas/features/configuracoes/data/repositories/configuracoes_repository.dart';
 import 'package:apostas/features/configuracoes/domain/models/configuracao.dart';
 
@@ -74,7 +73,7 @@ class BackupService {
     for (final a in await apostas.listar()) {
       final fields = <Object?>[
         a.data.toIso8601String(),
-        EstrategiasCatalogo.nomeDe(a.estrategia),
+        a.estrategia.replaceAll('_', ' '),
         a.odd,
         a.stake,
         a.percentualStake,

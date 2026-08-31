@@ -1,5 +1,23 @@
 # apostas
 
+## Supabase
+
+O aplicativo usa diretamente o Supabase como fonte de dados. Informe somente a
+Project URL e a Publishable Key; nunca use `service_role`, secret key, senha do
+banco ou connection string no cliente.
+
+PowerShell (execução local):
+
+```powershell
+flutter run -d chrome --dart-define=SUPABASE_URL=https://SEU-PROJETO.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=SUA_PUBLISHABLE_KEY
+```
+
+PowerShell (build web de produção):
+
+```powershell
+flutter build web --release --dart-define=SUPABASE_URL=https://SEU-PROJETO.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=SUA_PUBLISHABLE_KEY
+```
+
 A new Flutter project.
 
 ## Getting Started

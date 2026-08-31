@@ -17,11 +17,12 @@ class _AnotacoesPageState extends State<AnotacoesPage> {
   List<Anotacao> _anotacoes = const [];
   String? _categoriaSelecionada;
   bool _carregando = true;
+  bool _erro = false;
 
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? IndexedDbAnotacoesRepository();
+    _repository = widget.repository ?? SupabaseAnotacoesRepository();
     _carregar();
   }
 
@@ -188,6 +189,21 @@ class _AnotacoesPageState extends State<AnotacoesPage> {
 
   Widget _conteudo() {
     if (_carregando) return const Center(child: CircularProgressIndicator());
+    if (_erro) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Não foi possível carregar suas anotações.'),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _carregar,
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
+      );
+    }
     if (_grupos.isEmpty) {
       return Center(
         child: Column(
@@ -226,6 +242,10 @@ class _AnotacoesPageState extends State<AnotacoesPage> {
   }
 
   Future<void> _carregar() async {
+    setState(() {
+      _carregando = true;
+      _erro = false;
+    });
     try {
       final anotacoes = await _repository.listar();
       if (!mounted) return;
@@ -235,8 +255,10 @@ class _AnotacoesPageState extends State<AnotacoesPage> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _carregando = false);
-      _mostrarErro('Não foi possível carregar as anotações.');
+      setState(() {
+        _carregando = false;
+        _erro = true;
+      });
     }
   }
 

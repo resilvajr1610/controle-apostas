@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:apostas/features/apostas/data/repositories/apostas_repository.dart';
-import 'package:apostas/features/apostas/domain/catalogs/estrategias_catalogo.dart';
 import 'package:apostas/features/apostas/domain/models/aposta.dart';
 import 'package:apostas/features/configuracoes/data/repositories/configuracoes_repository.dart';
 import 'package:apostas/features/dashboard/domain/services/dashboard_calculator.dart';
@@ -17,6 +16,7 @@ class _DashboardPageState extends State<DashboardPage> {
   List<Aposta> apostas = [];
   double inicial = 0;
   bool loading = true;
+  bool error = false;
   DateTime mes = DateTime(DateTime.now().year, DateTime.now().month);
   @override
   void initState() {
@@ -25,14 +25,26 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _load() async {
-    final a = await IndexedDbApostasRepository().listar();
-    final c = await IndexedDbConfiguracoesRepository().buscar();
-    if (mounted) {
+    setState(() {
+      loading = true;
+      error = false;
+    });
+    try {
+      final a = await SupabaseApostasRepository().listar();
+      final c = await SupabaseConfiguracoesRepository().buscar();
+      if (!mounted) return;
       setState(() {
         apostas = a;
         inicial = c?.bancaInicial ?? 0;
         loading = false;
       });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          error = true;
+        });
+      }
     }
   }
 
@@ -42,6 +54,21 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
+    if (error) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Não foi possível carregar o Dashboard.'),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _load,
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
+      );
+    }
     final total = calc.resultadoTotal(apostas);
     final mensal = calc.resultadoTotal(doMes);
     final inicioMes = calc.bancaNoInicioDoMes(mes, inicial, apostas);
@@ -314,7 +341,7 @@ class _DashboardPageState extends State<DashboardPage> {
         children: e
             .map(
               (x) => ListTile(
-                title: Text(EstrategiasCatalogo.nomeDe(x.key)),
+                title: Text(x.key.replaceAll('_', ' ')),
                 subtitle: Text(
                   '${x.value.quantidade} apostas • ${x.value.greens} GREEN • ${x.value.reds} RED • Acerto ${x.value.taxaAcerto.toStringAsFixed(1)}%',
                 ),
@@ -342,7 +369,7 @@ class _DashboardPageState extends State<DashboardPage> {
               (a) => ListTile(
                 title: Text('${a.mandante} x ${a.visitante}'),
                 subtitle: Text(
-                  '${EstrategiasCatalogo.nomeDe(a.estrategia)} • ${a.competicao} • Odd ${a.odd} • Stake ${_money(a.stake)}',
+                  '${a.estrategia.replaceAll('_', ' ')} • ${a.competicao} • Odd ${a.odd} • Stake ${_money(a.stake)}',
                 ),
                 trailing: Text(
                   '${a.resultado.valorPersistido}\n${_money(a.resultadoLiquido)}',

@@ -7,12 +7,14 @@ import 'package:apostas/features/apostas/domain/models/aposta.dart';
 import 'package:apostas/features/configuracoes/data/repositories/configuracoes_repository.dart';
 import 'package:apostas/features/configuracoes/domain/models/configuracao.dart';
 import 'package:apostas/features/configuracoes/domain/services/backup_service.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:apostas/features/auth/data/auth_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 
 class ConfiguracoesPage extends StatefulWidget {
-  const ConfiguracoesPage({super.key});
+  const ConfiguracoesPage({this.onDataChanged, super.key});
+  final VoidCallback? onDataChanged;
   @override
   State<ConfiguracoesPage> createState() => _ConfiguracoesPageState();
 }
@@ -31,9 +33,9 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
   @override
   void initState() {
     super.initState();
-    apostasRepo = IndexedDbApostasRepository();
-    anotacoesRepo = IndexedDbAnotacoesRepository();
-    configRepo = IndexedDbConfiguracoesRepository();
+    apostasRepo = SupabaseApostasRepository();
+    anotacoesRepo = SupabaseAnotacoesRepository();
+    configRepo = SupabaseConfiguracoesRepository();
     backup = BackupService(apostasRepo, anotacoesRepo, configRepo);
     _load();
   }
@@ -140,6 +142,21 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
                 ],
               ),
             ),
+            _section(
+              'Usuário',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(Supabase.instance.client.auth.currentUser?.email ?? '-'),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _sair,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Sair'),
+                  ),
+                ],
+              ),
+            ),
             Card(
               color: Theme.of(context).colorScheme.errorContainer,
               child: Padding(
@@ -167,7 +184,7 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
             ),
             const SizedBox(height: 18),
             const Text(
-              'Os dados deste aplicativo ficam armazenados localmente neste navegador. Limpar os dados do navegador pode apagar as informações. Faça backups regularmente.',
+              'Os dados são armazenados com segurança no Supabase e isolados por usuário.',
             ),
           ],
         ),
@@ -206,6 +223,7 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
     await configRepo.atualizar(Configuracao(bancaInicial: value, moeda: moeda));
     await BancaService(apostasRepo, configRepo).recalcular();
     await _load();
+    widget.onDataChanged?.call();
     _msg('Configuração salva.');
   }
 
@@ -222,25 +240,13 @@ class _ConfiguracoesPageState extends State<ConfiguracoesPage> {
     mimeType: MimeType.csv,
   );
   Future<void> _importJson() async {
-    try {
-      final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-      if (picked.isEmpty) return;
-      final bytes = await picked.single.readAsBytes();
-      final dados = backup.validar(utf8.decode(bytes));
-      if (!await _confirm(
-        'Substituir todos os dados atuais pelos dados do backup?',
-      )) {
-        return;
-      }
-      await backup.substituir(dados);
-      await _load();
-      _msg('Backup importado.');
-    } catch (_) {
-      _msg('Arquivo de backup inválido. Nenhum dado foi alterado.');
-    }
+    _msg(
+      'A importação está temporariamente desabilitada para evitar registros duplicados.',
+    );
+  }
+
+  Future<void> _sair() async {
+    await AuthRepository().sair();
   }
 
   Future<void> _delete() async {

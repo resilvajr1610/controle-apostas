@@ -1,6 +1,5 @@
-import 'package:apostas/core/database/local_database.dart';
 import 'package:apostas/features/anotacoes/domain/models/anotacao.dart';
-import 'package:idb_shim/idb.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract interface class AnotacoesRepository {
   Future<void> criar(Anotacao anotacao);
@@ -10,72 +9,42 @@ abstract interface class AnotacoesRepository {
   Future<void> excluir(String id);
 }
 
-class IndexedDbAnotacoesRepository implements AnotacoesRepository {
-  IndexedDbAnotacoesRepository({Database? database})
-    : _database = database ?? LocalDatabase.instance.database;
-
-  final Database _database;
-
+class SupabaseAnotacoesRepository implements AnotacoesRepository {
+  SupabaseAnotacoesRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
+  final SupabaseClient _client;
+  String get _userId =>
+      _client.auth.currentUser?.id ??
+      (throw StateError('Usuário não autenticado.'));
   @override
-  Future<void> criar(Anotacao anotacao) async {
-    final transaction = _database.transaction(
-      LocalDatabase.anotacoesStore,
-      idbModeReadWrite,
-    );
-    await transaction
-        .objectStore(LocalDatabase.anotacoesStore)
-        .add(anotacao.toMap());
-    await transaction.completed;
-  }
-
+  Future<void> criar(Anotacao anotacao) async => _client
+      .from('anotacoes')
+      .insert(anotacao.toJsonForInsert(userId: _userId));
   @override
   Future<List<Anotacao>> listar() async {
-    final transaction = _database.transaction(
-      LocalDatabase.anotacoesStore,
-      idbModeReadOnly,
-    );
-    final values = await transaction
-        .objectStore(LocalDatabase.anotacoesStore)
-        .getAll();
-    await transaction.completed;
-    return values.map((value) => Anotacao.fromMap(_asMap(value))).toList();
+    final rows = await _client
+        .from('anotacoes')
+        .select()
+        .order('criado_em', ascending: false);
+    return rows.map(Anotacao.fromJson).toList();
   }
 
   @override
   Future<Anotacao?> buscarPorId(String id) async {
-    final transaction = _database.transaction(
-      LocalDatabase.anotacoesStore,
-      idbModeReadOnly,
-    );
-    final value = await transaction
-        .objectStore(LocalDatabase.anotacoesStore)
-        .getObject(id);
-    await transaction.completed;
-    return value == null ? null : Anotacao.fromMap(_asMap(value));
+    final row = await _client
+        .from('anotacoes')
+        .select()
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : Anotacao.fromJson(row);
   }
 
   @override
-  Future<void> atualizar(Anotacao anotacao) async {
-    final transaction = _database.transaction(
-      LocalDatabase.anotacoesStore,
-      idbModeReadWrite,
-    );
-    await transaction
-        .objectStore(LocalDatabase.anotacoesStore)
-        .put(anotacao.toMap());
-    await transaction.completed;
-  }
-
+  Future<void> atualizar(Anotacao anotacao) async => _client
+      .from('anotacoes')
+      .update(anotacao.toJsonForUpdate())
+      .eq('id', anotacao.id);
   @override
-  Future<void> excluir(String id) async {
-    final transaction = _database.transaction(
-      LocalDatabase.anotacoesStore,
-      idbModeReadWrite,
-    );
-    await transaction.objectStore(LocalDatabase.anotacoesStore).delete(id);
-    await transaction.completed;
-  }
+  Future<void> excluir(String id) async =>
+      _client.from('anotacoes').delete().eq('id', id);
 }
-
-Map<String, Object?> _asMap(Object value) =>
-    Map<String, Object?>.from(value as Map);

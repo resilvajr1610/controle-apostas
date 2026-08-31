@@ -1,6 +1,5 @@
-import 'package:apostas/core/database/local_database.dart';
 import 'package:apostas/features/configuracoes/domain/models/configuracao.dart';
-import 'package:idb_shim/idb.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract interface class ConfiguracoesRepository {
   Future<void> criar(Configuracao configuracao);
@@ -9,62 +8,26 @@ abstract interface class ConfiguracoesRepository {
   Future<void> excluir();
 }
 
-class IndexedDbConfiguracoesRepository implements ConfiguracoesRepository {
-  IndexedDbConfiguracoesRepository({Database? database})
-    : _database = database ?? LocalDatabase.instance.database;
-
-  static const String _registroId = 'principal';
-  final Database _database;
-
+class SupabaseConfiguracoesRepository implements ConfiguracoesRepository {
+  SupabaseConfiguracoesRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
+  final SupabaseClient _client;
+  String get _userId =>
+      _client.auth.currentUser?.id ??
+      (throw StateError('Usuário não autenticado.'));
   @override
-  Future<void> criar(Configuracao configuracao) async {
-    final transaction = _database.transaction(
-      LocalDatabase.configuracaoStore,
-      idbModeReadWrite,
-    );
-    await transaction
-        .objectStore(LocalDatabase.configuracaoStore)
-        .add(configuracao.toMap(), _registroId);
-    await transaction.completed;
-  }
-
+  Future<void> criar(Configuracao configuracao) => atualizar(configuracao);
   @override
   Future<Configuracao?> buscar() async {
-    final transaction = _database.transaction(
-      LocalDatabase.configuracaoStore,
-      idbModeReadOnly,
-    );
-    final value = await transaction
-        .objectStore(LocalDatabase.configuracaoStore)
-        .getObject(_registroId);
-    await transaction.completed;
-    return value == null ? null : Configuracao.fromMap(_asMap(value));
+    final row = await _client.from('configuracoes').select().maybeSingle();
+    return row == null ? null : Configuracao.fromJson(row);
   }
 
   @override
-  Future<void> atualizar(Configuracao configuracao) async {
-    final transaction = _database.transaction(
-      LocalDatabase.configuracaoStore,
-      idbModeReadWrite,
-    );
-    await transaction
-        .objectStore(LocalDatabase.configuracaoStore)
-        .put(configuracao.toMap(), _registroId);
-    await transaction.completed;
-  }
-
+  Future<void> atualizar(Configuracao configuracao) async => _client
+      .from('configuracoes')
+      .upsert(configuracao.toJson(userId: _userId), onConflict: 'user_id');
   @override
-  Future<void> excluir() async {
-    final transaction = _database.transaction(
-      LocalDatabase.configuracaoStore,
-      idbModeReadWrite,
-    );
-    await transaction
-        .objectStore(LocalDatabase.configuracaoStore)
-        .delete(_registroId);
-    await transaction.completed;
-  }
+  Future<void> excluir() async =>
+      _client.from('configuracoes').delete().eq('user_id', _userId);
 }
-
-Map<String, Object?> _asMap(Object value) =>
-    Map<String, Object?>.from(value as Map);

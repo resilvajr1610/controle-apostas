@@ -1,13 +1,15 @@
 import 'package:apostas/core/services/banca_service.dart';
 import 'package:apostas/features/apostas/data/repositories/apostas_repository.dart';
-import 'package:apostas/features/apostas/domain/catalogs/estrategias_catalogo.dart';
 import 'package:apostas/features/apostas/domain/models/aposta.dart';
 import 'package:apostas/features/configuracoes/data/repositories/configuracoes_repository.dart';
+import 'package:apostas/features/estrategias/data/repositories/estrategias_repository.dart';
+import 'package:apostas/features/estrategias/domain/models/estrategia.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class ApostasPage extends StatefulWidget {
-  const ApostasPage({super.key});
+  const ApostasPage({this.onDataChanged, super.key});
+  final VoidCallback? onDataChanged;
 
   @override
   State<ApostasPage> createState() => _ApostasPageState();
@@ -18,6 +20,7 @@ class _ApostasPageState extends State<ApostasPage> {
   late final BancaService _bancaService;
   final _busca = TextEditingController();
   List<Aposta> _apostas = [];
+  List<Estrategia> _estrategias = [];
   bool _carregando = true;
   int? _mes;
   int? _ano;
@@ -28,10 +31,10 @@ class _ApostasPageState extends State<ApostasPage> {
   @override
   void initState() {
     super.initState();
-    _repository = IndexedDbApostasRepository();
+    _repository = SupabaseApostasRepository();
     _bancaService = BancaService(
       _repository,
-      IndexedDbConfiguracoesRepository(),
+      SupabaseConfiguracoesRepository(),
     );
     _carregar();
   }
@@ -47,9 +50,7 @@ class _ApostasPageState extends State<ApostasPage> {
     return _apostas.where((a) {
       return (_mes == null || a.data.month == _mes) &&
           (_ano == null || a.data.year == _ano) &&
-          (_estrategia == null ||
-              EstrategiasCatalogo.codigoOuLegado(a.estrategia) ==
-                  _estrategia) &&
+          (_estrategia == null || a.estrategia == _estrategia) &&
           (_competicao == null || a.competicao == _competicao) &&
           (_resultado == null || a.resultado == _resultado) &&
           (texto.isEmpty ||
@@ -131,9 +132,7 @@ class _ApostasPageState extends State<ApostasPage> {
         _dropdown<String>(
           'Estratégia',
           _estrategia,
-          EstrategiasCatalogo.todas
-              .map((v) => MapEntry(v.codigo, v.nome))
-              .toList(),
+          _estrategias.map((v) => MapEntry(v.codigo, v.nome)).toList(),
           (v) {
             setState(() => _estrategia = v);
           },
@@ -221,7 +220,7 @@ class _ApostasPageState extends State<ApostasPage> {
             leading: Container(width: 5, height: 55, color: cor),
             title: Text('${a.mandante}$placar ${a.visitante}'),
             subtitle: Text(
-              '${_data(a.data)} • ${EstrategiasCatalogo.nomeDe(a.estrategia)} • ${a.competicao}\n'
+              '${_data(a.data)} • ${_nomeEstrategia(a.estrategia)} • ${a.competicao}\n'
               'Odd ${a.odd.toStringAsFixed(2)} • Stake ${_dinheiro(a.stake)} • '
               '${a.resultado.valorPersistido} • Líquido ${_dinheiro(a.resultadoLiquido)} • '
               'Banca ${_dinheiro(a.bancaPosterior ?? a.bancaAnterior)}',
@@ -250,19 +249,34 @@ class _ApostasPageState extends State<ApostasPage> {
   }
 
   Future<void> _carregar() async {
-    final apostas = await _repository.listar();
-    if (mounted) {
+    try {
+      final results = await Future.wait([
+        _repository.listar(),
+        EstrategiasRepository().listarAtivas(),
+      ]);
+      final apostas = results[0] as List<Aposta>;
+      final estrategias = results[1] as List<Estrategia>;
+      if (!mounted) return;
       setState(() {
         _apostas = apostas;
+        _estrategias = estrategias;
         _carregando = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _carregando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível carregar suas apostas.'),
+        ),
+      );
     }
   }
 
   Future<void> _formulario([Aposta? aposta]) async {
     final valor = await showDialog<Aposta>(
       context: context,
-      builder: (_) => _ApostaDialog(aposta: aposta),
+      builder: (_) => _ApostaDialog(aposta: aposta, estrategias: _estrategias),
     );
     if (valor == null) return;
     if (aposta == null) {
@@ -272,6 +286,7 @@ class _ApostasPageState extends State<ApostasPage> {
     }
     await _bancaService.recalcular();
     await _carregar();
+    widget.onDataChanged?.call();
   }
 
   Future<void> _alterarResultado(Aposta aposta) async => _formulario(aposta);
@@ -300,6 +315,7 @@ class _ApostasPageState extends State<ApostasPage> {
     await _repository.excluir(aposta.id);
     await _bancaService.recalcular();
     await _carregar();
+    widget.onDataChanged?.call();
   }
 
   void _detalhes(Aposta a) => showDialog<void>(
@@ -307,7 +323,7 @@ class _ApostasPageState extends State<ApostasPage> {
     builder: (_) => AlertDialog(
       title: Text('${a.mandante} x ${a.visitante}'),
       content: SelectableText(
-        'Data: ${_data(a.data)}\nEstratégia: ${EstrategiasCatalogo.nomeDe(a.estrategia)}\nCompetição: ${a.competicao}\nResultado: ${a.resultado.valorPersistido}\nValor: ${_dinheiro(a.valorResultado ?? 0)}\nTaxa: ${_dinheiro(a.taxa)}\nLíquido: ${_dinheiro(a.resultadoLiquido)}\nBanca anterior: ${_dinheiro(a.bancaAnterior)}\nBanca posterior: ${_dinheiro(a.bancaPosterior ?? a.bancaAnterior)}\nObservação: ${a.observacao}',
+        'Data: ${_data(a.data)}\nEstratégia: ${_nomeEstrategia(a.estrategia)}\nCompetição: ${a.competicao}\nResultado: ${a.resultado.valorPersistido}\nValor: ${_dinheiro(a.valorResultado ?? 0)}\nTaxa: ${_dinheiro(a.taxa)}\nLíquido: ${_dinheiro(a.resultadoLiquido)}\nBanca anterior: ${_dinheiro(a.bancaAnterior)}\nBanca posterior: ${_dinheiro(a.bancaPosterior ?? a.bancaAnterior)}\nObservação: ${a.observacao}',
       ),
       actions: [
         TextButton(
@@ -317,6 +333,13 @@ class _ApostasPageState extends State<ApostasPage> {
       ],
     ),
   );
+
+  String _nomeEstrategia(String codigo) =>
+      _estrategias
+          .where((e) => e.codigo == codigo)
+          .map((e) => e.nome)
+          .firstOrNull ??
+      codigo.replaceAll('_', ' ');
 }
 
 String _data(DateTime d) =>
@@ -325,8 +348,9 @@ String _dinheiro(double v) =>
     'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
 
 class _ApostaDialog extends StatefulWidget {
-  const _ApostaDialog({this.aposta});
+  const _ApostaDialog({this.aposta, required this.estrategias});
   final Aposta? aposta;
+  final List<Estrategia> estrategias;
   @override
   State<_ApostaDialog> createState() => _ApostaDialogState();
 }
@@ -343,9 +367,7 @@ class _ApostaDialogState extends State<_ApostaDialog> {
     final a = widget.aposta;
     _data = a?.data ?? DateTime.now();
     _resultado = a?.resultado ?? ResultadoAposta.pendente;
-    _estrategiaCodigo = a == null
-        ? null
-        : EstrategiasCatalogo.codigoDe(a.estrategia);
+    _estrategiaCodigo = a?.estrategia;
     c = {
       'odd': TextEditingController(text: a?.odd.toString()),
       'stake': TextEditingController(text: a?.stake.toString()),
@@ -419,7 +441,7 @@ class _ApostaDialogState extends State<_ApostaDialog> {
                     labelText: 'Estratégia',
                     border: OutlineInputBorder(),
                   ),
-                  items: EstrategiasCatalogo.todas
+                  items: widget.estrategias
                       .map(
                         (estrategia) => DropdownMenuItem(
                           value: estrategia.codigo,

@@ -1,9 +1,14 @@
 import 'package:apostas/app/app.dart';
-import 'package:apostas/core/database/local_database.dart';
+import 'package:apostas/core/config/app_config.dart';
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await LocalDatabase.instance.open();
+  AppConfig.validate();
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabasePublishableKey,
+  );
   runApp(const ApostasApp());
 }

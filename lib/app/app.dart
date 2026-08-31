@@ -1,5 +1,5 @@
 import 'package:apostas/core/theme/app_theme.dart';
-import 'package:apostas/shared/widgets/app_shell.dart';
+import 'package:apostas/features/auth/presentation/auth_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -19,7 +19,7 @@ class ApostasApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('pt', 'BR')],
-      home: const AppShell(),
+      home: const AuthGate(),
     );
   }
 }

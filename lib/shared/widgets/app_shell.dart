@@ -13,13 +13,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
-
-  static const _pages = <Widget>[
-    DashboardPage(),
-    ApostasPage(),
-    AnotacoesPage(),
-    ConfiguracoesPage(),
-  ];
+  int _dataRevision = 0;
 
   static const _items = [
     (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Dashboard'),
@@ -58,7 +52,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 const VerticalDivider(width: 1),
               ],
-              Expanded(child: _pages[_selectedIndex]),
+              Expanded(child: _page()),
             ],
           ),
           bottomNavigationBar: isDesktop
@@ -82,4 +76,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectPage(int index) => setState(() => _selectedIndex = index);
+
+  Widget _page() => switch (_selectedIndex) {
+    0 => DashboardPage(key: ValueKey(_dataRevision)),
+    1 => ApostasPage(onDataChanged: _dadosAlterados),
+    2 => const AnotacoesPage(),
+    _ => ConfiguracoesPage(onDataChanged: _dadosAlterados),
+  };
+
+  void _dadosAlterados() => setState(() => _dataRevision++);
 }

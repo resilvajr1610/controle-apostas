@@ -116,6 +116,63 @@ class Aposta {
     'atualizadoEm': atualizadoEm.toIso8601String(),
   };
 
+  Map<String, Object?> toJsonForInsert({required String userId}) => {
+    'user_id': userId,
+    ..._mutableJson,
+  };
+
+  Map<String, Object?> toJsonForUpdate() => _mutableJson;
+
+  Map<String, Object?> get _mutableJson => {
+    'data': DateTime(
+      data.year,
+      data.month,
+      data.day,
+      12,
+    ).toUtc().toIso8601String(),
+    'estrategia': estrategia,
+    'odd': odd,
+    'stake': stake,
+    'percentual_stake': percentualStake,
+    'mandante': mandante,
+    'visitante': visitante,
+    'gols_mandante': golsMandante,
+    'gols_visitante': golsVisitante,
+    'competicao': competicao,
+    'resultado': resultado.valorPersistido,
+    'valor_resultado': valorResultado,
+    'taxa': taxa,
+    'resultado_liquido': resultadoLiquido,
+    'banca_anterior': bancaAnterior,
+    'banca_posterior': bancaPosterior,
+    'percentual_resultado': percentualResultado,
+    'observacao': observacao,
+    'atualizado_em': atualizadoEm.toUtc().toIso8601String(),
+  };
+
+  factory Aposta.fromJson(Map<String, dynamic> json) => Aposta(
+    id: json['id'] as String,
+    data: DateTime.parse(json['data'] as String).toLocal(),
+    estrategia: json['estrategia'] as String,
+    odd: (json['odd'] as num).toDouble(),
+    stake: (json['stake'] as num).toDouble(),
+    percentualStake: (json['percentual_stake'] as num?)?.toDouble() ?? 0,
+    mandante: json['mandante'] as String,
+    visitante: json['visitante'] as String,
+    golsMandante: (json['gols_mandante'] as num?)?.toInt(),
+    golsVisitante: (json['gols_visitante'] as num?)?.toInt(),
+    competicao: json['competicao'] as String,
+    resultado: ResultadoAposta.fromString(json['resultado'] as String),
+    valorResultado: (json['valor_resultado'] as num?)?.toDouble(),
+    taxa: (json['taxa'] as num?)?.toDouble() ?? 0,
+    bancaAnterior: (json['banca_anterior'] as num?)?.toDouble() ?? 0,
+    bancaPosterior: (json['banca_posterior'] as num?)?.toDouble(),
+    percentualResultado: (json['percentual_resultado'] as num?)?.toDouble(),
+    observacao: json['observacao'] as String? ?? '',
+    criadoEm: DateTime.parse(json['criado_em'] as String).toLocal(),
+    atualizadoEm: DateTime.parse(json['atualizado_em'] as String).toLocal(),
+  );
+
   factory Aposta.fromMap(Map<String, Object?> map) => Aposta(
     id: map['id']! as String,
     data: DateTime.parse(map['data']! as String),

@@ -1,5 +1,4 @@
 import 'package:apostas/features/apostas/domain/models/aposta.dart';
-import 'package:apostas/features/apostas/domain/catalogs/estrategias_catalogo.dart';
 
 class DashboardCalculator {
   const DashboardCalculator();
@@ -56,8 +55,7 @@ class DashboardCalculator {
   Map<String, EstatisticaEstrategia> porEstrategia(Iterable<Aposta> apostas) {
     final grupos = <String, List<Aposta>>{};
     for (final aposta in apostas.where((a) => a.finalizada)) {
-      final codigo = EstrategiasCatalogo.codigoDe(aposta.estrategia);
-      if (codigo == null) continue;
+      final codigo = aposta.estrategia;
       grupos.putIfAbsent(codigo, () => []).add(aposta);
     }
     final resultado = <String, EstatisticaEstrategia>{};
