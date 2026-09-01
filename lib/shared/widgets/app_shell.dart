@@ -2,6 +2,7 @@ import 'package:apostas/features/anotacoes/presentation/pages/anotacoes_page.dar
 import 'package:apostas/features/apostas/presentation/pages/apostas_page.dart';
 import 'package:apostas/features/configuracoes/presentation/pages/configuracoes_page.dart';
 import 'package:apostas/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:apostas/features/regras/presentation/pages/regras_page.dart';
 import 'package:flutter/material.dart';
 
 class AppShell extends StatefulWidget {
@@ -19,6 +20,7 @@ class _AppShellState extends State<AppShell> {
     (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Dashboard'),
     (Icons.sports_soccer_outlined, Icons.sports_soccer, 'Apostas'),
     (Icons.notes_outlined, Icons.notes, 'Anotações'),
+    (Icons.rule_outlined, Icons.rule, 'Regras'),
     (Icons.settings_outlined, Icons.settings, 'Configurações'),
   ];
 
@@ -81,6 +83,7 @@ class _AppShellState extends State<AppShell> {
     0 => DashboardPage(key: ValueKey(_dataRevision)),
     1 => ApostasPage(onDataChanged: _dadosAlterados),
     2 => const AnotacoesPage(),
+    3 => const RegrasPage(),
     _ => ConfiguracoesPage(onDataChanged: _dadosAlterados),
   };
 

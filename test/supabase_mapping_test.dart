@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:apostas/features/anotacoes/domain/models/anotacao.dart';
 import 'package:apostas/features/apostas/domain/models/aposta.dart';
+import 'package:apostas/features/regras/domain/models/regra.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -67,5 +68,20 @@ void main() {
     );
     expect(source.contains('service_role'), isFalse);
     expect(source.contains('DATABASE_PASSWORD'), isFalse);
+  });
+
+  test('mapeamento de regra usa criado_por e não envia numeração', () {
+    final json = Regra(
+      id: 'ignorado',
+      texto: 'ASSISTIR AO VIVO',
+      ativo: true,
+      ordem: 1,
+      createdAt: DateTime(2026),
+    ).toJsonForInsert(criadoPor: 'usuario-da-sessao');
+    expect(json['texto'], 'ASSISTIR AO VIVO');
+    expect(json['criado_por'], 'usuario-da-sessao');
+    expect(json['ordem'], 1);
+    expect(json, isNot(contains('id')));
+    expect(json, isNot(contains('numero')));
   });
 }
